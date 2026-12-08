@@ -22,7 +22,8 @@ img{width:100%;height:auto;border-radius:8px;display:block}
 .kv div:nth-child(odd){color:var(--ink2)}
 .note{background:#f4efec;border-radius:8px;padding:14px 16px;margin-top:28px}
 footer{color:var(--ink2);font-size:13px;margin-top:24px}
-</style></head><body><main>
+#gate{max-width:360px;margin:20vh auto;padding:0 20px}#gate input{font:20px system-ui;padding:10px;width:60%;letter-spacing:4px;border:1px solid var(--line);border-radius:8px}#gate button{font:16px system-ui;padding:11px 18px;margin-left:8px;border:0;border-radius:8px;background:var(--teal);color:#fff}#gm{margin-top:10px;min-height:1.5em}</style></head><body><div id="gate"><form id="gf"><h1>Nifty GEX levels</h1><p class="sub">Enter PIN</p><input id="pin" type="password" inputmode="numeric" autocomplete="off" autofocus><button type="submit">Open</button><div id="gm" class="sub"></div></form></div>
+<main id="app" hidden>
 <h1>Nifty GEX levels</h1>
 <div class="fact">Gamma flip 25,977</div>
 <p>Snapshot from the NSE option chain, 8 Dec 2026 15:45 IST close, expiry Tue 15 Dec 2026. It does not refresh live.</p>
@@ -51,4 +52,13 @@ var L=[["Gamma flip",25976.744163653293],["Call wall (highest call GEX strike)",
 var f=function(n){return Math.round(n).toLocaleString("en-IN")};
 document.getElementById("levels").innerHTML=L.map(function(l,i){var d=l[1]-spot;
 return '<div class="row"><div><b>'+(i+1)+'. '+l[0]+'</b><small>'+(d>=0?'+':'-')+f(Math.abs(d))+' vs spot</small></div><div class="val">'+f(l[1])+'</div></div>'}).join("");
-</script></body></html>
+</script><script>
+/*GATE: soft client-side lock, SHA-256 of "zommaedge:v1:"+PIN. Keep on every refresh.*/
+(function(){var H="a045dc217348266ef0526db2f222c3038552121849eaa3a9520e3618868c375a";
+function hx(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode("zommaedge:v1:"+s)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")})}
+function open(){document.getElementById("gate").hidden=true;document.getElementById("app").hidden=false}
+if(sessionStorage.getItem("zg")===H)open();
+document.getElementById("gf").addEventListener("submit",function(e){e.preventDefault();hx(document.getElementById("pin").value).then(function(x){if(x===H){sessionStorage.setItem("zg",H);open()}else{document.getElementById("gm").textContent="Wrong PIN";document.getElementById("pin").value=""}})});
+})();
+</script>
+</body></html>
