@@ -31,6 +31,22 @@ footer{color:var(--ink2);font-size:13px;margin-top:24px}
 .pick label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
 .pick select{font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:9px 14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;cursor:pointer;min-width:220px}
 .pick select:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.srch{position:relative;flex:1;min-width:0}
+.srch .mag{position:absolute;left:13px;top:50%;margin-top:-9px;width:18px;height:18px;color:var(--ink2);pointer-events:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.srch input{width:100%;font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:11px 42px 11px 40px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;-webkit-appearance:none;appearance:none}
+.srch input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.srch input::-webkit-search-cancel-button,.srch input::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.srch .clr{position:absolute;top:0;right:0;height:100%;width:42px;padding:0;border:0;background:transparent;color:var(--ink2);font:22px/1 system-ui;cursor:pointer;border-radius:0 10px 10px 0}
+.srch .clr:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+.res{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);margin:0;padding:4px 0;list-style:none;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 26px rgba(37,31,33,.14);max-height:min(52vh,340px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.res li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.res li:last-child{border-bottom:0}
+.res li .sym{font-weight:600;letter-spacing:.01em}
+.res li .al{color:var(--ink2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58%}
+.res li[aria-selected=true]{background:#f4efec}
+.res li[aria-selected=true] .sym{color:var(--teal)}
+.res li.none{cursor:default;color:var(--ink2);justify-content:flex-start}
+@media (max-width:420px){.pick select{min-width:0;flex:1}}
 .tabs{display:none}
 .tabs button{font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:8px 14px;border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--teal);border-color:var(--teal);color:#fff}
@@ -39,6 +55,7 @@ footer{color:var(--ink2);font-size:13px;margin-top:24px}
 .grp small{text-transform:none;letter-spacing:0;font-size:13px}</style></head><body><div id="gate"><form id="gf"><h1>Nifty GEX levels</h1><p class="sub">Enter PIN</p><input id="pin" type="password" inputmode="numeric" autocomplete="off" autofocus><button type="submit">Open</button><div id="gm" class="sub"></div></form></div>
 <main id="app" hidden>
 <h1>GEX levels</h1>
+<div class="pick"><div class="srch"><svg class="mag" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="M12.9 12.9 17 17"></path></svg><input id="q" type="search" role="combobox" aria-label="Search symbol or company name" aria-autocomplete="list" aria-expanded="false" aria-controls="res" placeholder="Search symbol or name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button type="button" class="clr" id="qclear" aria-label="Clear search" hidden>&times;</button><ul class="res" id="res" role="listbox" aria-label="Matching symbols" hidden></ul></div></div>
 <div class="pick"><label for="sym">Symbol</label><select id="sym" aria-label="Symbol"></select></div>
 <div class="fact" id="flip"></div>
 <p class="sub" id="note" hidden></p>
@@ -127,6 +144,358 @@ function render(sym){
 var want=(location.search.match(/[?&]s=([A-Za-z0-9.&_-]+)/)||[])[1];
 var start=(want&&syms.indexOf(want.toUpperCase())>=0)?want.toUpperCase():syms[0];
 if(start){render(start);}else{document.getElementById("flip").textContent="No data available";}
+
+/*SEARCH-BEGIN - static alias table + matcher. Aliases are plain-language names a
+  trader would type; matching is most-specific-wins (exact alias > prefix > substring).*/
+var ALIAS={
+"NIFTY":["nifty 50","nifty50","nifty fifty","nifty index"],
+"BANKNIFTY":["bank nifty","bank","nifty bank","banknifty index","bank nifty index"],
+"MIDCPNIFTY":["midcap nifty","midcap","nifty midcap select","midcp"],
+"FINNIFTY":["fin nifty","nifty financial","financial services index"],
+"NIFTYNXT50":["nifty next 50","nifty next fifty","junior nifty"],
+"NIFTYIT":["nifty it","it index"],
+"NIFTYPHARMA":["nifty pharma","pharma index"],
+"NIFTYAUTO":["nifty auto","auto index"],
+"NIFTYFMCG":["nifty fmcg","fmcg index"],
+"NIFTYMETAL":["nifty metal","metal index"],
+"NIFTYREALTY":["nifty realty","realty index"],
+"NIFTYENERGY":["nifty energy"],
+"NIFTYINFRA":["nifty infra","nifty infrastructure"],
+"NIFTYPSUBANK":["psu bank","nifty psu bank"],
+"NIFTYMEDIA":["nifty media"],
+"NIFTYFINSRV":["nifty financial services"],
+"BANKEX":["bankex"],
+"SENSEX":["bse sensex","sensex 30"],
+"POWERINDIA":["hitachi","hitachi energy","hitachi energy india","power india"],
+"ETERNAL":["zomato"],
+"SBIN":["sbi","state bank","state bank of india"],
+"HDFCBANK":["hdfc","hdfc bank"],
+"HDFCLIFE":["hdfc life","hdfc life insurance"],
+"HDFCAMC":["hdfc amc","hdfc asset management"],
+"ICICIBANK":["icici","icici bank"],
+"ICICIGI":["icici lombard","icici general insurance"],
+"ICICIPRULI":["icici prudential","icici pru"],
+"AXISBANK":["axis","axis bank"],
+"KOTAKBANK":["kotak","kotak bank","kotak mahindra bank"],
+"INDUSINDBK":["indusind","indusind bank"],
+"FEDERALBNK":["federal bank"],
+"BANKBARODA":["bank of baroda","bob"],
+"BANKINDIA":["bank of india"],
+"INDIANB":["indian bank"],
+"PNB":["punjab national bank","punjab national"],
+"CANBK":["canara","canara bank"],
+"UNIONBANK":["union bank","union bank of india"],
+"IDFCFIRSTB":["idfc","idfc first","idfc first bank"],
+"AUBANK":["au bank","au small finance bank"],
+"YESBANK":["yes bank"],
+"BANDHANBNK":["bandhan","bandhan bank"],
+"RBLBANK":["rbl","rbl bank"],
+"BAJFINANCE":["bajaj finance"],
+"BAJAJFINSV":["bajaj finserv","bajaj financial services"],
+"BAJAJ-AUTO":["bajaj auto"],
+"BAJAJHLDNG":["bajaj holdings","bajaj holding"],
+"BAJAJHFL":["bajaj housing finance","bajaj housing"],
+"CHOLAFIN":["chola","chola finance","cholamandalam"],
+"SHRIRAMFIN":["shriram","shriram finance"],
+"MUTHOOTFIN":["muthoot","muthoot finance"],
+"MANAPPURAM":["manappuram finance","manappuram"],
+"M&MFIN":["m&m financial","mahindra finance"],
+"M&M":["mahindra","mahindra and mahindra"],
+"MARUTI":["maruti suzuki"],
+"TATAMOTORS":["tata motors"],
+"TATAMTRDVR":["tata motors dvr"],
+"TATASTEEL":["tata steel"],
+"TATAPOWER":["tata power"],
+"TATACONSUM":["tata consumer","tata consumer products"],
+"TATACHEM":["tata chemicals"],
+"TATACOMM":["tata communications","tata comm"],
+"TATATECH":["tata technologies","tata tech"],
+"TATAELXSI":["tata elxsi"],
+"TATATELESERV":["tata teleservices"],
+"TCS":["tata consultancy","tata consultancy services"],
+"TITAN":["titan company"],
+"TITAGARH":["titagarh rail"],
+"INFY":["infosys"],
+"WIPRO":["wipro"],
+"HCLTECH":["hcl","hcl tech","hcl technologies"],
+"TECHM":["tech mahindra"],
+"LTIM":["ltimindtree","lti"],
+"MPHASIS":["mphasis"],
+"COFORGE":["coforge","niit technologies"],
+"PERSISTENT":["persistent systems"],
+"OFSS":["oracle financial","oracle financial services"],
+"KPITTECH":["kpitt","kpitt ch"],
+"LTTS":["l&t technology","ltts"],
+"LT":["l&t","larsen and toubro","larsen & toubro"],
+"RELIANCE":["ril","reliance industries"],
+"ONGC":["oil and natural gas"],
+"IOC":["indian oil","indian oil corp"],
+"BPCL":["bharat petroleum"],
+"HPCL":["hindustan petroleum"],
+"GAIL":["gail india"],
+"PETRONET":["petronet lng"],
+"IGL":["indraprastha gas"],
+"MGL":["mahanagar gas"],
+"GUJGASLTD":["gujarat gas"],
+"OIL":["oil india"],
+"ADANIENT":["adani enterprises","adani"],
+"ADANIPORTS":["adani ports"],
+"ADANIGREEN":["adani green","adani green energy"],
+"ADANIPOWER":["adani power"],
+"ATGL":["adani total gas"],
+"ADANIENSOL":["adani energy solutions"],
+"AWL":["adani wilmar"],
+"HINDUNILVR":["hindustan unilever","hul"],
+"ITC":["itc"],
+"NESTLEIND":["nestle","nestle india"],
+"BRITANNIA":["britannia industries"],
+"DABUR":["dabur india"],
+"MARICO":["marico"],
+"GODREJCP":["godrej consumer","godrej consumer products"],
+"COLPAL":["colgate","colgate palmolive"],
+"VBL":["varun beverages","varun beverage"],
+"UBL":["united breweries"],
+"UNITDSPR":["united spirits","usl"],
+"RADICO":["radico khaitan"],
+"ASIANPAINT":["asian paints"],
+"BERGEPAINT":["berger paints"],
+"PIDILITIND":["pidilite","pidilite industries"],
+"SUNPHARMA":["sun pharma","sun pharmaceutical"],
+"DRREDDY":["dr reddy","dr reddys","dr reddy's labs"],
+"CIPLA":["cipla"],
+"DIVISLAB":["divis","divis labs","divis laboratories"],
+"LUPIN":["lupin"],
+"AUROPHARMA":["aurobindo","aurobindo pharma","auropharma"],
+"ALKEM":["alkem labs","alkem laboratories"],
+"ZYDUSLIFE":["zydus","zydus lifesciences","cadila"],
+"GLENMARK":["glenmark pharma"],
+"BIOCON":["biocon"],
+"TORNTPHARM":["torrent pharma"],
+"MANKIND":["mankind pharma"],
+"LAURUSLABS":["laurus","laurus labs"],
+"APOLLOHOSP":["apollo hospitals"],
+"MAXHEALTH":["max healthcare","max health"],
+"FORTIS":["fortis healthcare"],
+"LALPATHLAB":["dr lal pathlabs","lal path labs"],
+"METROPOLIS":["metropolis healthcare"],
+"BHARATFORG":["bharat forge"],
+"BHARTIARTL":["airtel","bharti airtel","bharti"],
+"IDEA":["vodafone idea","vi"],
+"INDUSTOWER":["indus towers"],
+"HFCL":["hfcl"],
+"BSE":["bombay stock exchange"],
+"MCX":["multi commodity exchange"],
+"CDSL":["cdsl"],
+"ANGELONE":["angel one"],
+"CAMS":["cams","computer age management"],
+"KFINTECH":["kfin","kfin technologies"],
+"IEX":["iex","indian energy exchange"],
+"JIOFIN":["jio financial","jio financial services","jio fin"],
+"LICI":["lic","life insurance corporation"],
+"SBILIFE":["sbi life"],
+"PAYTM":["paytm","one97","one 97"],
+"POLICYBZR":["policybazaar","pb fintech"],
+"NYKAA":["nykaa","fsn e commerce"],
+"DELHIVERY":["delhivery"],
+"INDIGO":["indigo","interglobe aviation"],
+"SPICEJET":["spicejet"],
+"INDHOTEL":["indian hotels","taj"],
+"JUBLFOOD":["jubilant foodworks","dominos"],
+"DEVYANI":["devyani international"],
+"SAPPHIRE":["sapphire foods"],
+"DMART":["dmart","avenue supermarts"],
+"TRENT":["trent","westside"],
+"ABFRL":["abfrl","aditya birla fashion"],
+"PAGEIND":["page industries","jockey"],
+"BATAINDIA":["bata"],
+"VOLTAS":["voltas"],
+"CROMPTON":["crompton greaves","crompton"],
+"HAVELLS":["havells"],
+"DIXON":["dixon technologies"],
+"AMBER":["amber enterprises"],
+"POLYCAB":["polycab"],
+"KEI":["kei industries"],
+"ABB":["abb india"],
+"SIEMENS":["siemens"],
+"CUMMINSIND":["cummins","cummins india"],
+"THERMAX":["thermax"],
+"BHEL":["bharat heavy electricals"],
+"BEL":["bharat electronics"],
+"HAL":["hindustan aeronautics"],
+"BDL":["bharat dynamics"],
+"MAZDOCK":["mazagon dock","mdl"],
+"COCHINSHIP":["cochin shipyard"],
+"IRCTC":["indian railway catering"],
+"IRFC":["indian railway finance"],
+"RVNL":["rail vikash nigam","rail vikas"],
+"IRCON":["ircon international"],
+"NBCC":["nbcc india"],
+"NTPC":["ntpc"],
+"NTPCGREEN":["ntpc green"],
+"POWERGRID":["power grid","powergrid"],
+"JSWENERGY":["jsw energy"],
+"SUZLON":["suzlon energy"],
+"INOXWIND":["inox wind"],
+"NHPC":["nhpc"],
+"SJVN":["sjvn"],
+"PFC":["power finance"],
+"RECLTD":["rec","rec ltd","rural electrification"],
+"HUDCO":["hudco"],
+"IREDA":["ireda","indian renewable energy"],
+"IRB":["irb infra","irb infrastructure"],
+"GMRINFRA":["gmr airports","gmr infra"],
+"DLF":["dlf"],
+"GODREJPROP":["godrej properties"],
+"OBEROIRLTY":["oberoi realty"],
+"LODHA":["lodha","macrotech developers"],
+"PRESTIGE":["prestige estates"],
+"PHOENIXLTD":["phoenix mills"],
+"ULTRACEMCO":["ultratech","ultratech cement"],
+"AMBUJACEM":["ambuja cements","ambuja"],
+"ACC":["acc"],
+"SHREECEM":["shree cement"],
+"DALBHARAT":["dalmia bharat"],
+"GRASIM":["grasim industries"],
+"JKCEMENT":["jk cement"],
+"RAMCOCEM":["ramco cements"],
+"JSWSTEEL":["jsw steel"],
+"HINDALCO":["hindalco"],
+"VEDL":["vedanta"],
+"NMDC":["nmdc"],
+"SAIL":["steel authority of india","steel authority"],
+"JINDALSTEL":["jindal steel","jindal steel and power"],
+"NATIONALUM":["nalco","national aluminium"],
+"HINDCOPPER":["hindustan copper"],
+"COALINDIA":["coal india"],
+"APLAPOLLO":["apl apollo"],
+"JSL":["jindal stainless"],
+"PIIND":["pi industries"],
+"SRF":["srf"],
+"UPL":["upl"],
+"DEEPAKNTR":["deepak nitrite"],
+"AARTIIND":["aarti industries"],
+"COROMANDEL":["coromandel international"],
+"CHAMBLFERT":["chambal fertilisers"],
+"NAVINFLUOR":["navin fluorine"],
+"ATUL":["atul ltd"],
+"BALKRISIND":["balkrishna industries"],
+"MRF":["mrf"],
+"APOLLOTYRE":["apollo tyres"],
+"CEAT":["ceat"],
+"EICHERMOT":["eicher motors","royal enfield"],
+"HEROMOTOCO":["hero motocorp"],
+"TVSMOTOR":["tvs motor"],
+"ASHOKLEY":["ashok leyland"],
+"ESCORTS":["escorts kubota"],
+"BOSCHLTD":["bosch"],
+"MOTHERSON":["samvardhana motherson","motherson sumi","motherson"],
+"EXIDEIND":["exide","exide industries"],
+"SONACOMS":["sona blw","sona comstar"],
+"TIINDIA":["tube investments"],
+"PEL":["piramal enterprises"],
+"NAUKRI":["info edge"],
+"SWIGGY":["swiggy","bundl technologies"],
+"OLAELEC":["ola electric","ola"]
+};
+function sq(x){return String(x==null?"":x).toLowerCase().replace(/[^a-z0-9]+/g,"")}
+var SIDX=null;
+function searchIndex(){
+ var idx=[];
+ syms.forEach(function(sym){
+  var d=DATA[sym]||{},keys=[sym],seen={};
+  if(ALIAS[sym])keys=keys.concat(ALIAS[sym]);
+  if(d.name)keys.push(d.name);
+  if(d.aliases)keys=keys.concat(d.aliases);
+  keys.forEach(function(raw){
+   var k=sq(raw);
+   if(k&&!seen[k]){seen[k]=1;idx.push({sym:sym,key:k,raw:String(raw)})}
+  });
+ });
+ return idx;
+}
+function searchSyms(q){
+ var n=sq(q),out=[],seen={};
+ if(!n)return out;
+ if(!SIDX)SIDX=searchIndex();
+ var hits=[];
+ SIDX.forEach(function(e){
+  var p=e.key.indexOf(n);
+  if(p<0)return;
+  hits.push({sym:e.sym,key:e.key,raw:e.raw,pos:p,tier:(p===0?(e.key.length===n.length?3:2):1)});
+ });
+ hits.sort(function(a,b){
+  if(a.tier!==b.tier)return b.tier-a.tier;
+  if(a.pos!==b.pos)return a.pos-b.pos;
+  if(a.key.length!==b.key.length)return a.key.length-b.key.length;
+  if(a.sym.length!==b.sym.length)return a.sym.length-b.sym.length;
+  return a.sym<b.sym?-1:(a.sym>b.sym?1:0);
+ });
+ hits.forEach(function(h){if(!seen[h.sym]){seen[h.sym]=1;out.push(h)}});
+ return out.slice(0,8);
+}
+/*SEARCH-END*/
+(function(){
+ var box=document.getElementById("q"),clr=document.getElementById("qclear"),list=document.getElementById("res"),sel=document.getElementById("sym");
+ if(!box||!list||!sel)return;
+ var hits=[],active=-1;
+ function hint(h){
+  var d=DATA[h.sym]||{};
+  if(d.name&&sq(d.name)!==sq(h.sym))return d.name;
+  return sq(h.raw)!==sq(h.sym)?h.raw:"";
+ }
+ function syncUrl(sym){try{history.replaceState(null,"",location.pathname+"?s="+encodeURIComponent(sym)+location.hash)}catch(e){}}
+ function close(){hits=[];active=-1;list.hidden=true;list.innerHTML="";box.setAttribute("aria-expanded","false");box.removeAttribute("aria-activedescendant")}
+ function pick(sym){
+  if(!sym)return;
+  close();box.value="";clr.hidden=true;
+  sel.value=sym;
+  render(sym);
+  syncUrl(sym);
+ }
+ function mark(){
+  var kids=list.children;
+  for(var i=0;i<kids.length;i++)kids[i].setAttribute("aria-selected",i===active?"true":"false");
+  if(active>=0&&kids[active]){
+   box.setAttribute("aria-activedescendant",kids[active].id);
+   var el=kids[active];
+   if(el.offsetTop<list.scrollTop||el.offsetTop+el.offsetHeight>list.scrollTop+list.clientHeight)el.scrollIntoView({block:"nearest"});
+  } else box.removeAttribute("aria-activedescendant");
+ }
+ function show(){
+  var q=box.value;
+  clr.hidden=!q;
+  if(!sq(q)){close();return}
+  hits=searchSyms(q);active=-1;list.innerHTML="";
+  if(!hits.length){
+   var none=document.createElement("li");none.className="none";none.textContent="No symbol matches \u201c"+q+"\u201d";
+   list.appendChild(none);list.hidden=false;list.scrollTop=0;
+   box.setAttribute("aria-expanded","true");return;
+  }
+  hits.forEach(function(h,i){
+   var li=document.createElement("li");
+   li.id="res-"+i;li.setAttribute("role","option");li.setAttribute("aria-selected","false");
+   var a=document.createElement("span");a.className="sym";a.textContent=h.sym;
+   var b=document.createElement("span");b.className="al";b.textContent=hint(h);
+   li.appendChild(a);li.appendChild(b);
+   li.addEventListener("mousedown",function(e){e.preventDefault()});
+   li.addEventListener("click",function(){pick(h.sym)});
+   list.appendChild(li);
+  });
+  list.hidden=false;list.scrollTop=0;box.setAttribute("aria-expanded","true");
+ }
+ box.addEventListener("input",show);
+ box.addEventListener("focus",function(){if(sq(box.value))show()});
+ box.addEventListener("keydown",function(e){
+  if(e.key==="ArrowDown"){if(list.hidden||!hits.length)return;e.preventDefault();active=Math.min(active+1,hits.length-1);mark()}
+  else if(e.key==="ArrowUp"){if(list.hidden||!hits.length)return;e.preventDefault();active=Math.max(active-1,0);mark()}
+  else if(e.key==="Enter"){if(list.hidden||!hits.length)return;e.preventDefault();pick(hits[active>=0?active:0].sym)}
+  else if(e.key==="Escape"){if(box.value){e.preventDefault();box.value="";clr.hidden=true;close()}else if(!list.hidden){e.preventDefault();close()}}
+ });
+ box.addEventListener("blur",function(){setTimeout(function(){if(document.activeElement!==box)close()},120)});
+ if(clr)clr.addEventListener("click",function(){box.value="";clr.hidden=true;close();box.focus()});
+ sel.addEventListener("change",function(){syncUrl(sel.value);box.value="";clr.hidden=true;close()});
+})();
+
 </script>
 <script>
 /*GATE: soft client-side lock, SHA-256 of "zommaedge:v1:"+PIN. Keep on every refresh.*/
