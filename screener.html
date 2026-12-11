@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#4f8f7e">
+<title>GEX screener</title>
+<style>
+:root{--ink:#251f21;--ink2:#585254;--line:#eae9ea;--teal:#4f8f7e;--bg:#fff;--up:#2f7d63;--down:#b4463c;--warn:#8a6d3b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:760px;margin:0 auto;padding:14px 16px 40px}
+h1{font:400 24px/1.2 Georgia,serif;margin:2px 0 6px}
+p{margin:8px 0}
+.rule{font-size:14px;color:var(--ink2)}
+.rule b{color:var(--ink)}
+.snap{font-size:12.5px;color:var(--ink2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:7px 0;margin:10px 0 0}
+details.how{margin:10px 0 0;font-size:13px;color:var(--ink2)}
+details.how summary{cursor:pointer;color:var(--teal);font-size:13px}
+details.how div{padding:6px 0 0}
+details.how dt{font-weight:600;color:var(--ink);margin-top:6px}
+details.how dd{margin:0}
+.ctl{margin:12px 0 0}
+.srch{position:relative}
+.srch input{width:100%;font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:12px 44px 12px 14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;-webkit-appearance:none;appearance:none}
+.srch input:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.srch input::-webkit-search-cancel-button,.srch input::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.srch .clr{position:absolute;top:0;right:0;height:100%;width:44px;padding:0;border:0;background:transparent;color:var(--ink2);font:22px/1 system-ui;cursor:pointer}
+.srch .clr:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+.sortrow{display:flex;align-items:center;gap:10px;margin-top:10px}
+.sortrow label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.sortrow select{flex:1;min-width:0;font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:10px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px}
+.sortrow select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.chips button{font:13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:8px 13px;border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;cursor:pointer}
+.chips button[aria-selected=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.chips button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.counts{font-size:13px;color:var(--ink2);margin:12px 0 8px}
+.counts b{color:var(--ink);font-weight:600}
+.row{display:block;text-decoration:none;color:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:12px;margin:0 0 8px}
+.row:active{background:#faf9f8}
+.row:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.r1{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sym{font-weight:600;font-size:16px}
+.tag{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;white-space:nowrap;font-weight:600}
+.tag.up{background:#e8f2ee;color:var(--up)}
+.tag.down{background:#fbeceb;color:var(--down)}
+.tag.none{background:#f2f1f0;color:#6b6567}
+.r2{font-size:13.5px;color:var(--ink2);margin-top:5px}
+.r2 b{font-weight:600}
+.r3{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13px;color:var(--ink2);margin-top:2px}
+.r3 span{white-space:nowrap}
+.up{color:var(--up)}.down{color:var(--down)}
+.dnote{font-size:12px;color:var(--warn);margin-top:5px}
+.empty{color:var(--ink2);padding:24px 0;font-size:14px}
+footer{color:var(--ink2);font-size:13px;margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
+footer a{color:var(--teal)}
+#gate{max-width:360px;margin:20vh auto;padding:0 20px}
+#gate h1{font:400 27px/1.2 Georgia,serif}
+#gate input{font:20px system-ui;padding:10px;width:58%;letter-spacing:4px;border:1px solid var(--line);border-radius:8px}
+#gate button{font:16px system-ui;padding:11px 18px;margin-left:8px;border:0;border-radius:8px;background:var(--teal);color:#fff}
+#gm{margin-top:10px;min-height:1.5em;color:var(--ink2);font-size:14px}
+</style></head><body>
+
+<div id="gate"><form id="gf">
+<h1>GEX screener</h1>
+<p class="rule">Enter PIN</p>
+<input id="pin" type="password" inputmode="numeric" autocomplete="off" autofocus aria-label="PIN">
+<button type="submit">Open</button>
+<div id="gm"></div>
+</form></div>
+
+<main id="app" hidden>
+<h1>GEX screener</h1>
+<p class="rule"><b>Bullish</b> = spot above his gamma flip. <b>Bearish</b> = spot below it. That is the whole rule. No flip, no side.</p>
+<p class="snap" id="snap"></p>
+
+
+<div class="ctl">
+ <div class="srch">
+  <input id="q" type="search" placeholder="Search symbol" aria-label="Search symbol" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">
+  <button type="button" class="clr" id="qc" aria-label="Clear search" hidden>&times;</button>
+ </div>
+ <div class="sortrow">
+  <label for="sort">Sort</label>
+  <select id="sort">
+   <option value="far">Furthest from flip</option>
+   <option value="near">Closest to flip</option>
+   <option value="az">Symbol A&ndash;Z</option>
+  </select>
+ </div>
+ <div class="chips" id="uni" role="group" aria-label="Universe">
+  <button type="button" data-u="stocks" aria-selected="true">Stocks</button>
+  <button type="button" data-u="indices" aria-selected="false">Indices</button>
+  <button type="button" data-u="all" aria-selected="false">All</button>
+ </div>
+ <div class="chips" id="zone" role="group" aria-label="Zone">
+  <button type="button" data-z="all" aria-selected="true">All</button>
+  <button type="button" data-z="above" aria-selected="false">Bullish</button>
+  <button type="button" data-z="below" aria-selected="false">Bearish</button>
+  <button type="button" data-z="noflip" aria-selected="false">No flip</button>
+ </div>
+</div>
+
+<div class="counts" id="counts" aria-live="polite"></div>
+<div id="list"></div>
+
+<footer>
+<details class="how"><summary>What the numbers mean</summary><div>
+<dl>
+<dt>Spot</dt><dd>Last close used in the snapshot.</dd>
+<dt>Gamma flip</dt><dd>His gamma flip for that symbol. A tilde (~) marks a flip his own notes call approximate or thin.</dd>
+<dt>Points and percent</dt><dd>Distance from spot: points first, then percent.</dd>
+<dt>Call wall</dt><dd>The call strike wall, the level above spot he reads as resistance.</dd>
+<dt>Put wall</dt><dd>The put strike wall, the level below spot he reads as support.</dd>
+<dt>No flip</dt><dd>Cumulative gamma does not cross zero in his listed chain, so there is no flip level and no bullish or bearish tag.</dd>
+</dl>
+</div></details>
+<p>Levels are his own GEX snapshot from the last close, recomputed by the daily job. This is not a live signal, not advice. Tap any row for that symbol's chart.</p>
+<p><a href="./">Full chart view &rarr;</a></p>
+</footer>
+</main>
+
+<script src="data.js"></script>
+<script>
+(function(){
+"use strict";
+var DATA=window.DATA||{};
+var IDX={NIFTY:1,BANKNIFTY:1,MIDCPNIFTY:1,FINNIFTY:1,NIFTYNXT50:1,NIFTYFPI:1,SENSEX:1};
+var MON={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+var MONN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function num(v){return (typeof v==="number"&&isFinite(v))?v:null}
+function fmt(v){if(v==null)return "&mdash;";var r=Math.round(v*100)/100;var d=(r%1===0)?0:2;return r.toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:2})}
+function sign(v){return v>0?"+":(v<0?"\u2212":"")}
+function pts(v){return sign(v)+fmt(Math.abs(v))}
+function pct(v){return sign(v)+Math.abs(v).toFixed(1)+"%"}
+function pad(n){return n<10?"0"+n:""+n}
+function parseStamp(s){
+ var m=/^(\d{1,2}) ([A-Za-z]{3}) (\d{4}) (\d{2}):(\d{2})/.exec(s||"");
+ if(!m||MON[m[2]]===undefined)return null;
+ return new Date(Date.UTC(+m[3],MON[m[2]],+m[1],+m[4],+m[5]));
+}
+function dpart(d){return d.getUTCDate()+" "+MONN[d.getUTCMonth()]+" "+d.getUTCFullYear()}
+function tpart(d){return pad(d.getUTCHours())+":"+pad(d.getUTCMinutes())}
+
+/* ---- snapshot line, straight from the data ---- */
+(function(){
+ var byExch={},comps=[];
+ Object.keys(DATA).forEach(function(k){
+  var d=DATA[k]||{};
+  if(d.asof){var e=d.exchange||"Other";byExch[e]=byExch[e]||{};byExch[e][d.asof]=1}
+  var c=parseStamp(d.computed);if(c)comps.push(c);
+ });
+ var parts=[],first=null;
+ Object.keys(byExch).forEach(function(e){
+  var st=Object.keys(byExch[e]).sort()[0];
+  var dd=parseStamp(st);
+  var shown=st;
+  if(first&&dd&&first===dpart(dd))shown=tpart(dd)+" IST";
+  if(dd&&!first)first=dpart(dd);
+  parts.push(e+" "+shown);
+ });
+ var txt=[];
+ if(parts.length)txt.push("Snapshot "+parts.join(" &middot; "));
+ if(comps.length){
+  var mn=new Date(Math.min.apply(null,comps)),mx=new Date(Math.max.apply(null,comps));
+  var same=(dpart(mn)===dpart(mx));
+  var pre=(first&&first===dpart(mn))?"":dpart(mn)+" ";
+  txt.push("recomputed "+(same?(pre+tpart(mn)+"\u2013"+tpart(mx)):(dpart(mn)+" "+tpart(mn)+" to "+dpart(mx)+" "+tpart(mx)))+" IST");
+ }
+ txt.push(Object.keys(DATA).length+" symbols");
+ document.getElementById("snap").innerHTML=txt.join(" &middot; ");
+})();
+
+/* ---- rows, derived once ---- */
+var ROWS=Object.keys(DATA).sort().map(function(sym){
+ var d=DATA[sym]||{};
+ var r={sym:sym,d:d,idx:!!IDX[sym],
+  spot:num(d.spot),flip:num(d.gamma_flip),cw:num(d.call_wall),pw:num(d.put_wall),
+  approx:d.approx===true};
+ if(r.spot==null){r.zone="nodata"}
+ else if(r.flip==null){r.zone="noflip"}
+ else if(r.spot>r.flip){r.zone="above"}
+ else if(r.spot<r.flip){r.zone="below"}
+ else {r.zone="noflip"}   /* spot exactly on the flip: no side either way */
+ if(r.spot!=null&&r.flip!=null&&r.flip!==0){r.dp=r.spot-r.flip;r.dpPct=r.dp/r.flip*100}
+ else {r.dp=null;r.dpPct=null}
+ if(r.spot!=null&&r.cw!=null){r.cwP=r.cw-r.spot;r.cwPct=r.cwP/r.spot*100}else{r.cwP=null;r.cwPct=null}
+ if(r.spot!=null&&r.pw!=null){r.pwP=r.pw-r.spot;r.pwPct=r.pwP/r.spot*100}else{r.pwP=null;r.pwPct=null}
+ return r;
+});
+
+var state={u:"stocks",z:"all",q:"",sort:"far"};
+var ZONE_LABEL={above:"Bullish",below:"Bearish",noflip:"No flip",nodata:"No levels"};
+
+function inUniverse(r){
+ if(state.u==="stocks")return !r.idx;
+ if(state.u==="indices")return r.idx;
+ return true;
+}
+function inZone(r){
+ if(state.z==="all")return true;
+ if(state.z==="noflip")return (r.zone==="noflip"||r.zone==="nodata");
+ return r.zone===state.z;
+}
+function inSearch(r){
+ if(!state.q)return true;
+ return r.sym.toLowerCase().indexOf(state.q.toLowerCase())>-1;
+}
+function cmp(a,b){
+ if(state.sort==="az")return a.sym<b.sym?-1:(a.sym>b.sym?1:0);
+ var an=(a.dpPct==null),bn=(b.dpPct==null);
+ if(an&&bn)return a.sym<b.sym?-1:(a.sym>b.sym?1:0);
+ if(an)return 1;
+ if(bn)return -1;
+ var av=Math.abs(a.dpPct),bv=Math.abs(b.dpPct);
+ if(state.sort==="near"){if(av!==bv)return av-bv}
+ else {if(av!==bv)return bv-av}
+ return a.sym<b.sym?-1:(a.sym>b.sym?1:0);
+}
+
+function card(r){
+ var d=r.d;
+ var href="./?s="+encodeURIComponent(r.sym);
+ var tagcls=r.zone==="above"?"up":(r.zone==="below"?"down":"none");
+ var h='<a class="row" href="'+href+'">';
+ h+='<div class="r1"><span class="sym">'+r.sym+'</span><span class="tag '+tagcls+'">'+ZONE_LABEL[r.zone]+'</span></div>';
+ if(r.zone==="nodata"){
+  h+='<div class="r2">No levels published for this symbol yet.</div>';
+  return h+'</a>';
+ }
+ var l2='Spot <b>'+fmt(r.spot)+'</b>';
+ if(r.flip==null){l2+=' &middot; Flip &mdash; (no zero crossing in his listed chain)'}
+ else{
+  l2+=' &middot; Flip '+(r.approx?"~":"")+fmt(r.flip);
+  var cl=r.zone==="above"?"up":"down";
+  l2+=' &middot; <b class="'+cl+'">'+pts(r.dp)+' pts ('+pct(r.dpPct)+')</b>';
+ }
+ h+='<div class="r2">'+l2+'</div>';
+ var l3='';
+ if(r.cw!=null){
+  var above=r.cwP>0;
+  l3+='<span>Call wall '+fmt(r.cw)+' <em class="'+(above?"up":"")+'" style="font-style:normal">'+pts(r.cwP)+' ('+pct(r.cwPct)+')</em>'+(above?'':' below spot')+'</span>';
+ }else{l3+='<span>Call wall &mdash;</span>'}
+ if(r.pw!=null){
+  var below=r.pwP<0;
+  l3+='<span>Put wall '+fmt(r.pw)+' <em class="'+(below?"down":"")+'" style="font-style:normal">'+pts(r.pwP)+' ('+pct(r.pwPct)+')</em>'+(below?'':' above spot')+'</span>';
+ }else{l3+='<span>Put wall &mdash;</span>'}
+ h+='<div class="r3">'+l3+'</div>';
+ var note=d.note;
+ if(note&&!/^No gamma flip in this window/.test(note)){h+='<div class="dnote">'+esc(note)+'</div>'}
+ return h+'</a>';
+}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+
+function counts(){
+ var u=ROWS.filter(inUniverse);
+ var n=u.length,above=0,below=0,noflip=0,nodata=0;
+ u.forEach(function(r){
+  if(r.zone==="above")above++;
+  else if(r.zone==="below")below++;
+  else if(r.zone==="noflip")noflip++;
+  else nodata++;
+ });
+ var label=state.u==="stocks"?"stocks":(state.u==="indices"?"indices":"symbols");
+ var s="<b>"+n+" "+label+"</b> &middot; <b>"+above+"</b> bullish &middot; <b>"+below+"</b> bearish &middot; "+noflip+" no flip"+(nodata?" &middot; "+nodata+" no levels":"");
+ var shown=ROWS.filter(function(r){return inUniverse(r)&&inZone(r)&&inSearch(r)}).length;
+ if(state.q)s+=" &middot; "+shown+" match \u201c"+esc(state.q)+"\u201d";
+ document.getElementById("counts").innerHTML=s;
+}
+
+function render(){
+ counts();
+ var rows=ROWS.filter(function(r){return inUniverse(r)&&inZone(r)&&inSearch(r)}).sort(cmp);
+ var list=document.getElementById("list");
+ if(!rows.length){list.innerHTML='<p class="empty">No symbol matches that.</p>';return}
+ list.innerHTML=rows.map(card).join("");
+}
+
+/* ---- controls ---- */
+var q=document.getElementById("q"),qc=document.getElementById("qc");
+function setQ(v){
+ state.q=v.trim();qc.hidden=!state.q;render();
+}
+q.addEventListener("input",function(){setQ(q.value)});
+q.addEventListener("search",function(){setQ(q.value)});
+qc.addEventListener("click",function(){q.value="";setQ("");q.focus()});
+document.getElementById("sort").addEventListener("change",function(e){state.sort=e.target.value;render()});
+function chips(id,key,attr){
+ var box=document.getElementById(id);
+ box.addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  state[key]=b.getAttribute(attr);
+  Array.prototype.forEach.call(box.querySelectorAll("button"),function(x){
+   x.setAttribute("aria-selected",x===b?"true":"false");
+  });
+  render();
+ });
+}
+chips("uni","u","data-u");
+chips("zone","z","data-z");
+render();
+})();
+</script>
+<script>
+/*GATE: soft client-side lock, SHA-256 of "zommaedge:v1:"+PIN. Keep on every refresh. Same PIN as the chart page.*/
+(function(){var H="a045dc217348266ef0526db2f222c3038552121849eaa3a9520e3618868c375a";
+function hx(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode("zommaedge:v1:"+s)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")})}
+function open(){document.getElementById("gate").hidden=true;document.getElementById("app").hidden=false}
+if(sessionStorage.getItem("zg")===H)open();
+document.getElementById("gf").addEventListener("submit",function(e){e.preventDefault();hx(document.getElementById("pin").value).then(function(x){if(x===H){sessionStorage.setItem("zg",H);open()}else{document.getElementById("gm").textContent="Wrong PIN";document.getElementById("pin").value=""}})});
+})();
+</script>
+</body></html>
