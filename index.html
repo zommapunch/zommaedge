@@ -87,7 +87,7 @@ function chartPane(mode,msg){
  if(img){img.hidden=true;img.removeAttribute("src");img.alt=""}
  if(m){m.hidden=false;m.innerHTML=msg}
 }
-function noChartMsg(sym){return "<span><b>No chart for "+sym+" yet.</b> The levels below are still from the last NSE snapshot.</span>"}
+function noChartMsg(sym){var d=DATA[sym]||{};return "<span><b>No chart for "+sym+" yet.</b> "+(d.spot==null?"No levels for this symbol in this build.":"The levels below are still from the last NSE snapshot.")+"</span>"}
 function loadChart(sym){
  var d=DATA[sym]||{},img=document.getElementById("chart");
  if(window.CHARTS&&window.CHARTS[sym]){chartPane("ok");img.src=window.CHARTS[sym];return}
@@ -115,7 +115,7 @@ function n(x,d){return Number(x).toLocaleString("en-IN",{minimumFractionDigits:d
 function f0(x){return n(x,0)}
 function render(sym){
  var d=DATA[sym];
- document.getElementById("flip").textContent=(d.gamma_flip==null)?"Gamma flip: none in this window":("Gamma flip "+(d.approx?"~":"")+f0(d.gamma_flip)+(d.approx?" (approximate)":""));
+ document.getElementById("flip").textContent=(d.spot==null)?"No levels for this symbol in this build":((d.gamma_flip==null)?"Gamma flip: none in this window":("Gamma flip "+(d.approx?"~":"")+f0(d.gamma_flip)+(d.approx?" (approximate)":"")));
  var nt=document.getElementById("note");
  if(d.note){nt.textContent=d.note;nt.hidden=false}else{nt.textContent="";nt.hidden=true}
  document.getElementById("snap").textContent="Snapshot from the "+(d.exchange||"NSE")+" option chain, "+(d.asof||"last")+" close, expiry "+(d.expiry_label||"not stated")+". It does not refresh live.";
