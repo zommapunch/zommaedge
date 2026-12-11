@@ -45,6 +45,8 @@ details.how dd{margin:0}
 .tag.up{background:#e8f2ee;color:var(--up)}
 .tag.down{background:#fbeceb;color:var(--down)}
 .tag.none{background:#f2f1f0;color:#6b6567}
+.tag.proxyup,.tag.proxydown{background:#f3efe3;color:#7a6a3f}
+.proxy{color:#7a6a3f}
 .r2{font-size:13.5px;color:var(--ink2);margin-top:5px}
 .r2 b{font-weight:600}
 .r3{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13px;color:var(--ink2);margin-top:2px}
@@ -71,7 +73,8 @@ footer a{color:var(--teal)}
 
 <main id="app" hidden>
 <h1>GEX screener</h1>
-<p class="rule"><b>Bullish</b> = spot above his gamma flip. <b>Bearish</b> = spot below it. That is the whole rule. No flip, no side.</p>
+<p class="rule"><b>Bullish</b> = spot above his gamma flip. <b>Bearish</b> = spot below it. That is the whole rule.</p>
+<p class="rule">Where his chain has no zero crossing there is no flip, so the row uses his <b>proxy flip</b> and says so: the strike where gamma sits closest to zero, not a real flip. Those rows read <b>Proxy bullish</b> or <b>Proxy bearish</b>.</p>
 <p class="snap" id="snap"></p>
 
 
@@ -97,6 +100,7 @@ footer a{color:var(--teal)}
   <button type="button" data-z="all" aria-selected="true">All</button>
   <button type="button" data-z="above" aria-selected="false">Bullish</button>
   <button type="button" data-z="below" aria-selected="false">Bearish</button>
+  <button type="button" data-z="proxy" aria-selected="false">Proxy</button>
   <button type="button" data-z="noflip" aria-selected="false">No flip</button>
  </div>
 </div>
@@ -112,7 +116,8 @@ footer a{color:var(--teal)}
 <dt>Points and percent</dt><dd>Distance from spot: points first, then percent.</dd>
 <dt>Call wall</dt><dd>The call strike wall, the level above spot he reads as resistance.</dd>
 <dt>Put wall</dt><dd>The put strike wall, the level below spot he reads as support.</dd>
-<dt>No flip</dt><dd>Cumulative gamma does not cross zero in his listed chain, so there is no flip level and no bullish or bearish tag.</dd>
+<dt>Proxy flip</dt><dd>Used where his chain has no zero crossing: the strike where cumulative gamma sits closest to zero. It is not a real flip, which is why those rows read Proxy bullish or Proxy bearish and never a plain Bullish or Bearish.</dd>
+<dt>No flip</dt><dd>Cumulative gamma does not cross zero in his listed chain and there is no proxy either, so no side is shown.</dd>
 </dl>
 </div></details>
 <p>Levels are his own GEX snapshot from the last close, recomputed by the daily job. This is not a live signal, not advice. Tap any row for that symbol's chart.</p>
@@ -176,14 +181,19 @@ function tpart(d){return pad(d.getUTCHours())+":"+pad(d.getUTCMinutes())}
 var ROWS=Object.keys(DATA).sort().map(function(sym){
  var d=DATA[sym]||{};
  var r={sym:sym,d:d,idx:!!IDX[sym],
-  spot:num(d.spot),flip:num(d.gamma_flip),cw:num(d.call_wall),pw:num(d.put_wall),
+  spot:num(d.spot),flip:num(d.gamma_flip),proxy:num(d.proxy_flip),
+  cw:num(d.call_wall),pw:num(d.put_wall),
   approx:d.approx===true};
+ /* reference level: his gamma flip, else his proxy flip, else nothing */
+ r.ref=null;r.refKind="none";
+ if(r.flip!=null){r.ref=r.flip;r.refKind="flip"}
+ else if(r.proxy!=null){r.ref=r.proxy;r.refKind="proxy"}
  if(r.spot==null){r.zone="nodata"}
- else if(r.flip==null){r.zone="noflip"}
- else if(r.spot>r.flip){r.zone="above"}
- else if(r.spot<r.flip){r.zone="below"}
- else {r.zone="noflip"}   /* spot exactly on the flip: no side either way */
- if(r.spot!=null&&r.flip!=null&&r.flip!==0){r.dp=r.spot-r.flip;r.dpPct=r.dp/r.flip*100}
+ else if(r.ref==null){r.zone="noflip"}
+ else if(r.spot>r.ref){r.zone=(r.refKind==="proxy")?"proxyAbove":"above"}
+ else if(r.spot<r.ref){r.zone=(r.refKind==="proxy")?"proxyBelow":"below"}
+ else {r.zone="noflip"}   /* spot exactly on the reference: no side either way */
+ if(r.spot!=null&&r.ref!=null&&r.ref!==0){r.dp=r.spot-r.ref;r.dpPct=r.dp/r.ref*100}
  else {r.dp=null;r.dpPct=null}
  if(r.spot!=null&&r.cw!=null){r.cwP=r.cw-r.spot;r.cwPct=r.cwP/r.spot*100}else{r.cwP=null;r.cwPct=null}
  if(r.spot!=null&&r.pw!=null){r.pwP=r.pw-r.spot;r.pwPct=r.pwP/r.spot*100}else{r.pwP=null;r.pwPct=null}
@@ -191,7 +201,7 @@ var ROWS=Object.keys(DATA).sort().map(function(sym){
 });
 
 var state={u:"stocks",z:"all",q:"",sort:"far"};
-var ZONE_LABEL={above:"Bullish",below:"Bearish",noflip:"No flip",nodata:"No levels"};
+var ZONE_LABEL={above:"Bullish",below:"Bearish",proxyAbove:"Proxy bullish",proxyBelow:"Proxy bearish",noflip:"No flip",nodata:"No levels"};
 
 function inUniverse(r){
  if(state.u==="stocks")return !r.idx;
@@ -201,6 +211,7 @@ function inUniverse(r){
 function inZone(r){
  if(state.z==="all")return true;
  if(state.z==="noflip")return (r.zone==="noflip"||r.zone==="nodata");
+ if(state.z==="proxy")return (r.zone==="proxyAbove"||r.zone==="proxyBelow");
  return r.zone===state.z;
 }
 function inSearch(r){
@@ -222,7 +233,7 @@ function cmp(a,b){
 function card(r){
  var d=r.d;
  var href="./?s="+encodeURIComponent(r.sym);
- var tagcls=r.zone==="above"?"up":(r.zone==="below"?"down":"none");
+ var tagcls={above:"up",below:"down",proxyAbove:"proxyup",proxyBelow:"proxydown",noflip:"none",nodata:"none"}[r.zone];
  var h='<a class="row" href="'+href+'">';
  h+='<div class="r1"><span class="sym">'+r.sym+'</span><span class="tag '+tagcls+'">'+ZONE_LABEL[r.zone]+'</span></div>';
  if(r.zone==="nodata"){
@@ -230,11 +241,16 @@ function card(r){
   return h+'</a>';
  }
  var l2='Spot <b>'+fmt(r.spot)+'</b>';
- if(r.flip==null){l2+=' &middot; Flip &mdash; (no zero crossing in his listed chain)'}
- else{
+ var cl=(r.zone==="above"||r.zone==="proxyAbove")?"up":((r.zone==="below"||r.zone==="proxyBelow")?"down":"");
+ if(r.refKind==="flip"){
   l2+=' &middot; Flip '+(r.approx?"~":"")+fmt(r.flip);
-  var cl=r.zone==="above"?"up":"down";
   l2+=' &middot; <b class="'+cl+'">'+pts(r.dp)+' pts ('+pct(r.dpPct)+')</b>';
+ }else if(r.refKind==="proxy"){
+  l2+=' &middot; Flip &mdash; (no zero crossing, proxy used)';
+  l2+=' &middot; <span class="proxy">Proxy '+fmt(r.proxy)+'</span>';
+  l2+=' &middot; <b class="'+cl+'">'+pts(r.dp)+' pts ('+pct(r.dpPct)+')</b>';
+ }else{
+  l2+=' &middot; Flip &mdash; (no zero crossing in his listed chain)';
  }
  h+='<div class="r2">'+l2+'</div>';
  var l3='';
@@ -255,15 +271,20 @@ function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").repl
 
 function counts(){
  var u=ROWS.filter(inUniverse);
- var n=u.length,above=0,below=0,noflip=0,nodata=0;
+ var n=u.length,above=0,below=0,proxy=0,noflip=0,nodata=0;
  u.forEach(function(r){
   if(r.zone==="above")above++;
   else if(r.zone==="below")below++;
+  else if(r.zone==="proxyAbove"||r.zone==="proxyBelow")proxy++;
   else if(r.zone==="noflip")noflip++;
   else nodata++;
  });
  var label=state.u==="stocks"?"stocks":(state.u==="indices"?"indices":"symbols");
- var s="<b>"+n+" "+label+"</b> &middot; <b>"+above+"</b> bullish &middot; <b>"+below+"</b> bearish &middot; "+noflip+" no flip"+(nodata?" &middot; "+nodata+" no levels":"");
+ var bits=["<b>"+above+"</b> bullish","<b>"+below+"</b> bearish"];
+ if(proxy)bits.push("<b>"+proxy+"</b> proxy");
+ if(noflip)bits.push(noflip+" no flip");
+ if(nodata)bits.push(nodata+" no levels");
+ var s="<b>"+n+" "+label+"</b> &middot; "+bits.join(" &middot; ");
  var shown=ROWS.filter(function(r){return inUniverse(r)&&inZone(r)&&inSearch(r)}).length;
  if(state.q)s+=" &middot; "+shown+" match \u201c"+esc(state.q)+"\u201d";
  document.getElementById("counts").innerHTML=s;
