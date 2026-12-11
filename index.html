@@ -46,6 +46,9 @@ footer{color:var(--ink2);font-size:13px;margin-top:24px}
 .res li[aria-selected=true]{background:#f4efec}
 .res li[aria-selected=true] .sym{color:var(--teal)}
 .res li.none{cursor:default;color:var(--ink2);justify-content:flex-start}
+.chartmiss{background:#f4efec;border-radius:8px;padding:18px 16px;color:var(--ink2);min-height:120px;display:flex;align-items:center}
+.chartmiss[hidden]{display:none}
+.chartmiss b{color:var(--ink)}
 @media (max-width:420px){.pick select{min-width:0;flex:1}}
 .tabs{display:none}
 .tabs button{font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:8px 14px;border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;cursor:pointer}
@@ -61,7 +64,8 @@ footer{color:var(--ink2);font-size:13px;margin-top:24px}
 <p class="sub" id="note" hidden></p>
 <p id="snap"></p>
 <h2>Chart</h2>
-<a href="#"><img id="chart" alt="GEX bar chart by strike with gamma flip, walls and spot marked"></a>
+<a href="#" id="chartlink"><img id="chart" alt="GEX bar chart by strike with gamma flip, walls and spot marked"></a>
+<div class="chartmiss" id="chartmiss" hidden></div>
 <div class="cap" id="cap"></div>
 <h2>Levels</h2>
 <div id="levels"></div>
@@ -75,16 +79,36 @@ footer{color:var(--ink2);font-size:13px;margin-top:24px}
 var DATA=window.DATA||{};
 var ORDER=[];  /* picker order follows the order symbols are added */
 var syms=ORDER.filter(function(s){return DATA[s]}).concat(Object.keys(DATA).filter(function(s){return ORDER.indexOf(s)<0}).sort());
-var chartState={};
+var chartState={};  /* undefined = not tried, "loading", "ok", "missing" */
+function chartPane(mode,msg){
+ var img=document.getElementById("chart"),a=document.getElementById("chartlink"),m=document.getElementById("chartmiss");
+ if(mode==="ok"){if(a)a.hidden=false;if(img)img.hidden=false;if(m)m.hidden=true;return}
+ if(a)a.hidden=true;
+ if(img){img.hidden=true;img.removeAttribute("src");img.alt=""}
+ if(m){m.hidden=false;m.innerHTML=msg}
+}
+function noChartMsg(sym){return "<span><b>No chart for "+sym+" yet.</b> The levels below are still from the last NSE snapshot.</span>"}
 function loadChart(sym){
- var img=document.getElementById("chart");
- if(window.CHARTS&&window.CHARTS[sym]){img.src=window.CHARTS[sym];return}
- if(chartState[sym])return;
- chartState[sym]=1;
- var sc=document.createElement("script");
- sc.src=DATA[sym].chart;
- sc.onload=function(){if(window.CHARTS&&window.CHARTS[sym]&&document.getElementById("sym").value===sym)img.src=window.CHARTS[sym]};
- sc.onerror=function(){chartState[sym]=0};
+ var d=DATA[sym]||{},img=document.getElementById("chart");
+ if(window.CHARTS&&window.CHARTS[sym]){chartPane("ok");img.src=window.CHARTS[sym];return}
+ if(!d.chart||chartState[sym]==="missing"){chartPane("none",noChartMsg(sym));return}
+ if(chartState[sym]==="loading")return;
+ chartState[sym]="loading";
+ var sc=document.createElement("script"),settled=false,slow;
+ function settle(ok){
+  if(settled)return;
+  settled=true;
+  clearTimeout(slow);
+  chartState[sym]=ok?"ok":"missing";
+  if(document.getElementById("sym").value!==sym)return;
+  if(ok&&window.CHARTS&&window.CHARTS[sym]){chartPane("ok");img.src=window.CHARTS[sym]}
+  else chartPane("none",noChartMsg(sym));
+ }
+ slow=setTimeout(function(){if(!settled&&document.getElementById("sym").value===sym)chartPane("wait","<span><b>Loading chart</b> for "+sym+"</span>")},1200);
+ var timer=setTimeout(function(){settle(false)},15000);
+ sc.onload=function(){clearTimeout(timer);settle(!!(window.CHARTS&&window.CHARTS[sym]))};
+ sc.onerror=function(){clearTimeout(timer);settle(false)};
+ sc.src=d.chart;
  document.head.appendChild(sc);
 }
 function n(x,d){return Number(x).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d})}
@@ -94,10 +118,10 @@ function render(sym){
  document.getElementById("flip").textContent=(d.gamma_flip==null)?"Gamma flip: none in this window":("Gamma flip "+(d.approx?"~":"")+f0(d.gamma_flip)+(d.approx?" (approximate)":""));
  var nt=document.getElementById("note");
  if(d.note){nt.textContent=d.note;nt.hidden=false}else{nt.textContent="";nt.hidden=true}
- document.getElementById("snap").textContent="Snapshot from the "+d.exchange+" option chain, "+d.asof+" close, expiry "+d.expiry_label+". It does not refresh live.";
- document.getElementById("disc").innerHTML="<b>Not live.</b> Levels are computed from the last "+d.exchange+" close snapshot, not today's session. For information only, not advice.";
+ document.getElementById("snap").textContent="Snapshot from the "+(d.exchange||"NSE")+" option chain, "+(d.asof||"last")+" close, expiry "+(d.expiry_label||"not stated")+". It does not refresh live.";
+ document.getElementById("disc").innerHTML="<b>Not live.</b> Levels are computed from the last "+(d.exchange||"NSE")+" close snapshot, not today's session. For information only, not advice.";
  loadChart(sym);
- var cap="Spot "+n(d.spot,2)+".";
+ var cap=(d.spot==null?"Spot unavailable":"Spot "+n(d.spot,2))+".";
  if(d.window)cap+=" Window: "+d.window+".";
  if(d.kde)cap+=" Chart walls are density-based (CW "+f0(d.kde.CW)+" / PW "+f0(d.kde.PW)+")"+(d.kde_primary?", which is the reference to use on this symbol; the strike walls are secondary":"; the list below shows the call and put wall strikes")+".";
  document.getElementById("cap").textContent=cap;
@@ -119,19 +143,19 @@ function render(sym){
   if(g.h)lv+='<div class="grp">'+g.h+(g.s?' <small>'+g.s+'</small>':'')+'</div>';
   lv+=g.rows.map(function(l){i++;
    if(l[1]==null){return '<div class="row"><div><b>'+i+'. '+l[0]+'</b><small>'+(l[2]||'not available in this window')+'</small></div><div class="val">none</div></div>'}
-   var df=l[1]-d.spot;
-   return '<div class="row"><div><b>'+i+'. '+l[0]+'</b><small>'+(df>=0?'+':'-')+f0(Math.abs(df))+' vs spot</small></div><div class="val">'+f0(l[1])+'</div></div>'}).join("");
+   var df=(d.spot==null)?null:(l[1]-d.spot);
+   return '<div class="row"><div><b>'+i+'. '+l[0]+'</b><small>'+(df==null?'vs spot unavailable':((df>=0?'+':'-')+f0(Math.abs(df))+' vs spot'))+'</small></div><div class="val">'+f0(l[1])+'</div></div>'}).join("");
  });
  document.getElementById("levels").innerHTML=lv;
- var A=[["Spot",n(d.spot,2)]];
- if(d.atm){A.push(["ATM strike",f0(d.atm.strike)]);A.push(["ATM IV","CE "+d.atm.ce_iv_pct.toFixed(2)+"% / PE "+d.atm.pe_iv_pct.toFixed(2)+"%"])}
+ var A=[["Spot",d.spot==null?"unavailable":n(d.spot,2)]];
+ if(d.atm){A.push(["ATM strike",f0(d.atm.strike)]);A.push(["ATM IV",(d.atm.ce_iv_pct==null||d.atm.pe_iv_pct==null)?"unavailable":("CE "+d.atm.ce_iv_pct.toFixed(2)+"% / PE "+d.atm.pe_iv_pct.toFixed(2)+"%")])}
  else {A.push(["ATM strike","unavailable"]);A.push(["ATM IV","unavailable"])}
  A.push(["Straddle",(d.straddle!=null&&d.straddle_pct!=null)?(n(d.straddle,1)+" pts ("+d.straddle_pct.toFixed(2)+"%)"):"unavailable"]);
  if(d.range_low!=null&&d.range_high!=null)A.push(["Expected range",f0(d.range_low)+" to "+f0(d.range_high)]);
- d.fibs.forEach(function(f){A.push(["Fib "+(f.pct*100).toFixed(1).replace(/\.0$/,"")+"%",f0(f.low)+" to "+f0(f.high)])});
- A.push(["Total net GEX",n(d.net_gex,2)+" (x10^9)"]);
+ if(Array.isArray(d.fibs))d.fibs.forEach(function(f){A.push(["Fib "+(f.pct*100).toFixed(1).replace(/\.0$/,"")+"%",f0(f.low)+" to "+f0(f.high)])});
+ A.push(["Total net GEX",d.net_gex==null?"unavailable":(n(d.net_gex,2)+" (x10^9)")]);
  document.getElementById("atm").innerHTML=A.map(function(r){return '<div>'+r[0]+'</div><div>'+r[1]+'</div>'}).join("");
- var foot="Source: "+d.exchange+" public option chain, as of "+d.asof;
+ var foot="Source: "+(d.exchange||"NSE")+" public option chain, as of "+(d.asof||"last");
  if(d.expiry_label)foot+=", expiry "+d.expiry_label;
  foot+=".";
  if(d.computed)foot+=" Computed "+d.computed+".";
@@ -153,6 +177,8 @@ var ALIAS={
 "MIDCPNIFTY":["midcap nifty","midcap","nifty midcap select","midcp"],
 "FINNIFTY":["fin nifty","nifty financial","financial services index"],
 "NIFTYNXT50":["nifty next 50","nifty next fifty","junior nifty"],
+"NIFTYFPI":["nifty fpi","fpi index","india fpi"],
+"DATAPATTNS":["data patterns","data patterns india"],
 "NIFTYIT":["nifty it","it index"],
 "NIFTYPHARMA":["nifty pharma","pharma index"],
 "NIFTYAUTO":["nifty auto","auto index"],
