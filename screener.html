@@ -250,14 +250,19 @@ function card(r){
   return h+'</a>';
  }
  var l2='Spot <b>'+fmt2(r.spot)+'</b>';
- var cl=(r.zone==="above"||r.zone==="proxyAbove")?"up":((r.zone==="below"||r.zone==="proxyBelow")?"down":"");
+ /* sign convention matches his chart page: level minus spot, then the direction in words */
+ function reldist(){
+  var lv=-r.dp,pv=-r.dpPct;
+  var dir=(r.dp>0)?"below spot":((r.dp<0)?"above spot":"at spot");
+  return '<b>'+pts(lv)+' '+dir+' ('+pct(pv)+')</b>';
+ }
  if(r.refKind==="flip"){
   l2+=' &middot; Flip '+(r.approx?"~":"")+fmt0(r.flip);
-  l2+=' &middot; <b class="'+cl+'">'+pts(r.dp)+' pts ('+pct(r.dpPct)+')</b>';
+  l2+=' &middot; '+reldist();
  }else if(r.refKind==="proxy"){
   l2+=' &middot; Flip &mdash; (no zero crossing, proxy used)';
   l2+=' &middot; <span class="proxy">Proxy '+fmt0(r.proxy)+'</span>';
-  l2+=' &middot; <b class="'+cl+'">'+pts(r.dp)+' pts ('+pct(r.dpPct)+')</b>';
+  l2+=' &middot; '+reldist();
  }else{
   l2+=' &middot; Flip &mdash; (no zero crossing in his listed chain)';
  }
