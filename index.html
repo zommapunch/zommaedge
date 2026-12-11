@@ -115,11 +115,12 @@ function n(x,d){return Number(x).toLocaleString("en-IN",{minimumFractionDigits:d
 function f0(x){return n(x,0)}
 function render(sym){
  var d=DATA[sym];
- document.getElementById("flip").textContent=(d.spot==null)?"No levels for this symbol in this build":((d.gamma_flip==null)?"Gamma flip: none in this window":("Gamma flip "+(d.approx?"~":"")+f0(d.gamma_flip)+(d.approx?" (approximate)":"")));
+ var noData=(d.spot==null);
+ document.getElementById("flip").textContent=noData?"No levels for this symbol in this build":((d.gamma_flip==null)?"Gamma flip: none in this window":("Gamma flip "+(d.approx?"~":"")+f0(d.gamma_flip)+(d.approx?" (approximate)":"")));
  var nt=document.getElementById("note");
  if(d.note){nt.textContent=d.note;nt.hidden=false}else{nt.textContent="";nt.hidden=true}
- document.getElementById("snap").textContent="Snapshot from the "+(d.exchange||"NSE")+" option chain, "+(d.asof||"last")+" close, expiry "+(d.expiry_label||"not stated")+". It does not refresh live.";
- document.getElementById("disc").innerHTML="<b>Not live.</b> Levels are computed from the last "+(d.exchange||"NSE")+" close snapshot, not today's session. For information only, not advice.";
+ document.getElementById("snap").textContent=noData?"No snapshot for this symbol in this build.":("Snapshot from the "+(d.exchange||"NSE")+" option chain, "+(d.asof||"last")+" close, expiry "+(d.expiry_label||"not stated")+". It does not refresh live.");
+ document.getElementById("disc").innerHTML=noData?"<b>Not live.</b> No levels for this symbol in this build. For information only, not advice.":("<b>Not live.</b> Levels are computed from the last "+(d.exchange||"NSE")+" close snapshot, not today's session. For information only, not advice.");
  loadChart(sym);
  var cap=(d.spot==null?"Spot unavailable":"Spot "+n(d.spot,2))+".";
  if(d.window)cap+=" Window: "+d.window+".";
@@ -142,7 +143,7 @@ function render(sym){
  groups.forEach(function(g){
   if(g.h)lv+='<div class="grp">'+g.h+(g.s?' <small>'+g.s+'</small>':'')+'</div>';
   lv+=g.rows.map(function(l){i++;
-   if(l[1]==null){return '<div class="row"><div><b>'+i+'. '+l[0]+'</b><small>'+(l[2]||'not available in this window')+'</small></div><div class="val">none</div></div>'}
+   if(l[1]==null){return '<div class="row"><div><b>'+i+'. '+l[0]+'</b><small>'+(noData?'not available in this window':(l[2]||'not available in this window'))+'</small></div><div class="val">none</div></div>'}
    var df=(d.spot==null)?null:(l[1]-d.spot);
    return '<div class="row"><div><b>'+i+'. '+l[0]+'</b><small>'+(df==null?'vs spot unavailable':((df>=0?'+':'-')+f0(Math.abs(df))+' vs spot'))+'</small></div><div class="val">'+f0(l[1])+'</div></div>'}).join("");
  });
@@ -155,10 +156,14 @@ function render(sym){
  if(Array.isArray(d.fibs))d.fibs.forEach(function(f){A.push(["Fib "+(f.pct*100).toFixed(1).replace(/\.0$/,"")+"%",f0(f.low)+" to "+f0(f.high)])});
  A.push(["Total net GEX",d.net_gex==null?"unavailable":(n(d.net_gex,2)+" (x10^9)")]);
  document.getElementById("atm").innerHTML=A.map(function(r){return '<div>'+r[0]+'</div><div>'+r[1]+'</div>'}).join("");
- var foot="Source: "+(d.exchange||"NSE")+" public option chain, as of "+(d.asof||"last");
- if(d.expiry_label)foot+=", expiry "+d.expiry_label;
- foot+=".";
- if(d.computed)foot+=" Computed "+d.computed+".";
+ var foot="";
+ if(noData){foot="No source data for this symbol in this build.";}
+ else{
+  foot="Source: "+(d.exchange||"NSE")+" public option chain, as of "+(d.asof||"last");
+  if(d.expiry_label)foot+=", expiry "+d.expiry_label;
+  foot+=".";
+  if(d.computed)foot+=" Computed "+d.computed+".";
+ }
  document.getElementById("foot").textContent=foot;
  var sel=document.getElementById("sym");
  if(sel.options.length!==syms.length){sel.innerHTML="";syms.forEach(function(s){var o=document.createElement("option");o.value=s;o.textContent=s;sel.appendChild(o)})}
