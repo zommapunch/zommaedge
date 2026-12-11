@@ -53,6 +53,7 @@ details.how dd{margin:0}
 .r3 span{white-space:nowrap}
 .up{color:var(--up)}.down{color:var(--down)}
 .dnote{font-size:12px;color:var(--warn);margin-top:5px}
+.alt{font-size:12px;color:#8b8587;margin-top:4px}
 .empty{color:var(--ink2);padding:24px 0;font-size:14px}
 footer{color:var(--ink2);font-size:13px;margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
 footer a{color:var(--teal)}
@@ -114,8 +115,7 @@ footer a{color:var(--teal)}
 <dt>Spot</dt><dd>Last close used in the snapshot.</dd>
 <dt>Gamma flip</dt><dd>His gamma flip for that symbol. A tilde (~) marks a flip his own notes call approximate or thin.</dd>
 <dt>Points and percent</dt><dd>Distance from spot: points first, then percent.</dd>
-<dt>Call wall</dt><dd>The call strike wall, the level above spot he reads as resistance.</dd>
-<dt>Put wall</dt><dd>The put strike wall, the level below spot he reads as support.</dd>
+<dt>Call wall / Put wall</dt><dd>The pair his chart page leads with: the density (KDE) walls on the symbols his data marks density-primary, the strike walls on the rest. The other pair is printed small underneath, and every distance is from spot.</dd>
 <dt>Proxy flip</dt><dd>Used where his chain has no zero crossing: the strike where cumulative gamma sits closest to zero. It is not a real flip, which is why those rows read Proxy bullish or Proxy bearish and never a plain Bullish or Bearish.</dd>
 <dt>No flip</dt><dd>Cumulative gamma does not cross zero in his listed chain and there is no proxy either, so no side is shown.</dd>
 </dl>
@@ -136,8 +136,10 @@ var MONN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec
 
 function num(v){return (typeof v==="number"&&isFinite(v))?v:null}
 function fmt(v){if(v==null)return "&mdash;";var r=Math.round(v*100)/100;var d=(r%1===0)?0:2;return r.toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:2})}
+function fmt0(v){if(v==null)return "&mdash;";return Math.round(v).toLocaleString("en-IN")}
+function fmt2(v){if(v==null)return "&mdash;";return v.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function sign(v){return v>0?"+":(v<0?"\u2212":"")}
-function pts(v){return sign(v)+fmt(Math.abs(v))}
+function pts(v){return sign(v)+Math.round(Math.abs(v)).toLocaleString("en-IN")}
 function pct(v){return sign(v)+Math.abs(v).toFixed(1)+"%"}
 function pad(n){return n<10?"0"+n:""+n}
 function parseStamp(s){
@@ -182,8 +184,15 @@ var ROWS=Object.keys(DATA).sort().map(function(sym){
  var d=DATA[sym]||{};
  var r={sym:sym,d:d,idx:!!IDX[sym],
   spot:num(d.spot),flip:num(d.gamma_flip),proxy:num(d.proxy_flip),
-  cw:num(d.call_wall),pw:num(d.put_wall),
   approx:d.approx===true};
+ /* walls his chart page leads with: density (KDE) walls where his data marks them primary, else the strike walls */
+ r.kdePrim=(d.kde_primary===true);
+ r.wallA=r.kdePrim?num(d.cw):num(d.call_wall);
+ r.wallB=r.kdePrim?num(d.pw):num(d.put_wall);
+ r.wallKind=r.kdePrim?"density":"strike";
+ r.altA=r.kdePrim?num(d.call_wall):num(d.cw);
+ r.altB=r.kdePrim?num(d.put_wall):num(d.pw);
+ r.altKind=r.kdePrim?"strike":"density";
  /* reference level: his gamma flip, else his proxy flip, else nothing */
  r.ref=null;r.refKind="none";
  if(r.flip!=null){r.ref=r.flip;r.refKind="flip"}
@@ -195,8 +204,8 @@ var ROWS=Object.keys(DATA).sort().map(function(sym){
  else {r.zone="noflip"}   /* spot exactly on the reference: no side either way */
  if(r.spot!=null&&r.ref!=null&&r.ref!==0){r.dp=r.spot-r.ref;r.dpPct=r.dp/r.ref*100}
  else {r.dp=null;r.dpPct=null}
- if(r.spot!=null&&r.cw!=null){r.cwP=r.cw-r.spot;r.cwPct=r.cwP/r.spot*100}else{r.cwP=null;r.cwPct=null}
- if(r.spot!=null&&r.pw!=null){r.pwP=r.pw-r.spot;r.pwPct=r.pwP/r.spot*100}else{r.pwP=null;r.pwPct=null}
+ if(r.spot!=null&&r.wallA!=null){r.cwP=r.wallA-r.spot;r.cwPct=r.cwP/r.spot*100}else{r.cwP=null;r.cwPct=null}
+ if(r.spot!=null&&r.wallB!=null){r.pwP=r.wallB-r.spot;r.pwPct=r.pwP/r.spot*100}else{r.pwP=null;r.pwPct=null}
  return r;
 });
 
@@ -240,29 +249,37 @@ function card(r){
   h+='<div class="r2">No levels published for this symbol yet.</div>';
   return h+'</a>';
  }
- var l2='Spot <b>'+fmt(r.spot)+'</b>';
+ var l2='Spot <b>'+fmt2(r.spot)+'</b>';
  var cl=(r.zone==="above"||r.zone==="proxyAbove")?"up":((r.zone==="below"||r.zone==="proxyBelow")?"down":"");
  if(r.refKind==="flip"){
-  l2+=' &middot; Flip '+(r.approx?"~":"")+fmt(r.flip);
+  l2+=' &middot; Flip '+(r.approx?"~":"")+fmt0(r.flip);
   l2+=' &middot; <b class="'+cl+'">'+pts(r.dp)+' pts ('+pct(r.dpPct)+')</b>';
  }else if(r.refKind==="proxy"){
   l2+=' &middot; Flip &mdash; (no zero crossing, proxy used)';
-  l2+=' &middot; <span class="proxy">Proxy '+fmt(r.proxy)+'</span>';
+  l2+=' &middot; <span class="proxy">Proxy '+fmt0(r.proxy)+'</span>';
   l2+=' &middot; <b class="'+cl+'">'+pts(r.dp)+' pts ('+pct(r.dpPct)+')</b>';
  }else{
   l2+=' &middot; Flip &mdash; (no zero crossing in his listed chain)';
  }
  h+='<div class="r2">'+l2+'</div>';
+ var wl=(r.wallKind==="density")?" (density)":"";
  var l3='';
- if(r.cw!=null){
+ if(r.wallA!=null){
   var above=r.cwP>0;
-  l3+='<span>Call wall '+fmt(r.cw)+' <em class="'+(above?"up":"")+'" style="font-style:normal">'+pts(r.cwP)+' ('+pct(r.cwPct)+')</em>'+(above?'':' below spot')+'</span>';
- }else{l3+='<span>Call wall &mdash;</span>'}
- if(r.pw!=null){
+  l3+='<span>Call wall'+wl+' '+fmt0(r.wallA)+' <em class="'+(above?"up":"")+'" style="font-style:normal">'+pts(r.cwP)+' ('+pct(r.cwPct)+')</em>'+(above?'':' below spot')+'</span>';
+ }else{l3+='<span>Call wall'+wl+' &mdash;</span>'}
+ if(r.wallB!=null){
   var below=r.pwP<0;
-  l3+='<span>Put wall '+fmt(r.pw)+' <em class="'+(below?"down":"")+'" style="font-style:normal">'+pts(r.pwP)+' ('+pct(r.pwPct)+')</em>'+(below?'':' above spot')+'</span>';
- }else{l3+='<span>Put wall &mdash;</span>'}
+  l3+='<span>Put wall'+wl+' '+fmt0(r.wallB)+' <em class="'+(below?"down":"")+'" style="font-style:normal">'+pts(r.pwP)+' ('+pct(r.pwPct)+')</em>'+(below?'':' above spot')+'</span>';
+ }else{l3+='<span>Put wall'+wl+' &mdash;</span>'}
  h+='<div class="r3">'+l3+'</div>';
+ if(r.altA!=null||r.altB!=null){
+  var altlbl=(r.altKind==="strike")?"Strike walls":"Density walls";
+  var parts=[];
+  if(r.altA!=null)parts.push(fmt0(r.altA));
+  if(r.altB!=null)parts.push(fmt0(r.altB));
+  h+='<div class="alt">'+altlbl+' '+parts.join(' / ')+'</div>';
+ }
  var note=d.note;
  if(note&&!/^No gamma flip in this window/.test(note)){h+='<div class="dnote">'+esc(note)+'</div>'}
  return h+'</a>';
