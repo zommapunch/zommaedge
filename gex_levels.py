@@ -73,9 +73,10 @@ NIFTY (default, yahi is file me hai):
     grid  = 100  -> sirf 100 ke multiple wali strikes
     side  = 20   -> atm se +/- 20 * 50 = +/- 1000 points
 
-Dashboard ke baaki symbols: kuch pe fixed side, kuch pe spot ka +/- % (BANKNIFTY 6%,
-stocks 10%), kuch pe poora chain. Window badalne pe bhi function wahi rehta hai -
-sirf `strikes_each_side` / `only_multiple_of` badalte hain.
+Dashboard ke baaki symbols: window per-symbol hoti hai - kuch pe fixed side (strikes ki ginti),
+kuch pe spot ka +/- % (jaise 10%), kuch pe poora chain. Window badalne pe bhi function wahi
+rehta hai - sirf `strikes_each_side` / `only_multiple_of` badalte hain. Jo exact window aaj
+chal rahi hai wo levels JSON ke `window` block me likhi hoti hai.
 
 --------------------------------------------------------------------------------------
 INPUT
