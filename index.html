@@ -22,7 +22,7 @@ img{width:100%;height:auto;border-radius:8px;display:block}
 .kv div:nth-child(odd){color:var(--ink2)}
 .note{background:#f4efec;border-radius:8px;padding:14px 16px;margin-top:28px}
 footer{color:var(--ink2);font-size:13px;margin-top:24px}
-#gate{max-width:360px;margin:20vh auto;padding:0 20px}#gate input{font:20px system-ui;padding:10px;width:60%;letter-spacing:4px;border:1px solid var(--line);border-radius:8px}#gate button{font:16px system-ui;padding:11px 18px;margin-left:8px;border:0;border-radius:8px;background:var(--teal);color:#fff}#gm{margin-top:10px;min-height:1.5em}
+#gate{max-width:360px;margin:20vh auto;padding:0 20px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px}.topbar h1{margin:8px 0}.lock{font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:9px 14px;border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:8px;cursor:pointer}#gate input{font:20px system-ui;padding:10px;width:60%;letter-spacing:4px;border:1px solid var(--line);border-radius:8px}#gate button{font:16px system-ui;padding:11px 18px;margin-left:8px;border:0;border-radius:8px;background:var(--teal);color:#fff}#gm{margin-top:10px;min-height:1.5em}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 6px}
 .tabs button{font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:8px 14px;border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--teal);border-color:var(--teal);color:#fff}
@@ -55,9 +55,9 @@ footer{color:var(--ink2);font-size:13px;margin-top:24px}
 .tabs button[aria-selected=true]{background:var(--teal);border-color:var(--teal);color:#fff}
 .tabs button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .grp{color:var(--ink2);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:22px 0 2px}
-.grp small{text-transform:none;letter-spacing:0;font-size:13px}</style></head><body><div id="gate"><form id="gf"><h1>Nifty GEX levels</h1><p class="sub">Enter PIN</p><input id="pin" type="password" inputmode="numeric" autocomplete="off" autofocus><button type="submit">Open</button><div id="gm" class="sub"></div></form></div>
+.grp small{text-transform:none;letter-spacing:0;font-size:13px}</style></head><body><div id="gate"><form id="gf"><h1>Nifty GEX levels</h1><p class="sub">Enter PIN</p><input id="pin" type="password" inputmode="numeric" autocomplete="off" autofocus><button type="submit">Open</button><div id="gm" class="sub" role="status" aria-live="polite"></div></form></div>
 <main id="app" hidden>
-<h1>GEX levels</h1>
+<div class="topbar"><h1>GEX levels</h1><button class="lock" id="lock" type="button">Lock</button></div>
 <div class="pick"><div class="srch"><svg class="mag" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="M12.9 12.9 17 17"></path></svg><input id="q" type="search" role="combobox" aria-label="Search symbol or company name" aria-autocomplete="list" aria-expanded="false" aria-controls="res" placeholder="Search symbol or name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button type="button" class="clr" id="qclear" aria-label="Clear search" hidden>&times;</button><ul class="res" id="res" role="listbox" aria-label="Matching symbols" hidden></ul></div></div>
 <div class="pick"><label for="sym">Symbol</label><select id="sym" aria-label="Symbol"></select></div>
 <div class="fact" id="flip"></div>
@@ -76,7 +76,7 @@ footer{color:var(--ink2);font-size:13px;margin-top:24px}
 </main>
 <script src="data.js"></script>
 <script>
-var DATA=window.DATA||{};
+window.startGexApp=function(DATA){
 var ORDER=[];  /* picker order follows the order symbols are added */
 var syms=ORDER.filter(function(s){return DATA[s]}).concat(Object.keys(DATA).filter(function(s){return ORDER.indexOf(s)<0}).sort());
 var chartState={};  /* undefined = not tried, "loading", "ok", "missing" */
@@ -106,7 +106,17 @@ function loadChart(sym){
  }
  slow=setTimeout(function(){if(!settled&&document.getElementById("sym").value===sym)chartPane("wait","<span><b>Loading chart</b> for "+sym+"</span>")},1200);
  var timer=setTimeout(function(){settle(false)},15000);
- sc.onload=function(){clearTimeout(timer);settle(!!(window.CHARTS&&window.CHARTS[sym]))};
+ sc.onload=function(){
+  clearTimeout(timer);
+  if(window.CHARTS&&window.CHARTS[sym]){settle(true);return}
+  var env=window.GEX_ENCRYPTED_CHARTS&&window.GEX_ENCRYPTED_CHARTS[sym];
+  if(!env||typeof window.decryptGexChart!=="function"){settle(false);return}
+  window.decryptGexChart(env,d.chart,sym).then(function(uri){
+   window.CHARTS=window.CHARTS||{};
+   window.CHARTS[sym]=uri;
+   settle(true);
+  }).catch(function(){settle(false)});
+ };
  sc.onerror=function(){clearTimeout(timer);settle(false)};
  sc.src=d.chart;
  document.head.appendChild(sc);
@@ -527,14 +537,65 @@ function searchSyms(q){
  sel.addEventListener("change",function(){syncUrl(sel.value);box.value="";clr.hidden=true;close()});
 })();
 
+};
 </script>
 <script>
-/*GATE: soft client-side lock, SHA-256 of "zommaedge:v1:"+PIN. Keep on every refresh.*/
-(function(){var H="a045dc217348266ef0526db2f222c3038552121849eaa3a9520e3618868c375a";
-function hx(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode("zommaedge:v1:"+s)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")})}
-function open(){document.getElementById("gate").hidden=true;document.getElementById("app").hidden=false}
-if(sessionStorage.getItem("zg")===H)open();
-document.getElementById("gf").addEventListener("submit",function(e){e.preventDefault();hx(document.getElementById("pin").value).then(function(x){if(x===H){sessionStorage.setItem("zg",H);open()}else{document.getElementById("gm").textContent="Wrong PIN";document.getElementById("pin").value=""}})});
+/* PIN gate and WebCrypto loader. Plaintext mode is the guarded rollout fallback. */
+(function(){
+"use strict";
+var ENVELOPE=window.GEX_ENCRYPTED_DATA||null;
+var LEGACY_HASH="a045dc217348266ef0526db2f222c3038552121849eaa3a9520e3618868c375a";
+var ITERATIONS=600000;
+var encoder=new TextEncoder();
+var sessionKey=null;
+var gate=document.getElementById("gate"),app=document.getElementById("app"),form=document.getElementById("gf"),pinInput=document.getElementById("pin"),msg=document.getElementById("gm");
+function b64(s){var bin=atob(s);var out=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out}
+function show(message){msg.textContent=message||""}
+function open(data){
+ window.DATA=data;
+ if(typeof window.startGexApp==="function")window.startGexApp(data);
+ else if(typeof window.startGexScreener==="function")window.startGexScreener(data);
+ gate.hidden=true;app.hidden=false;
+}
+function legacyDigest(value){return crypto.subtle.digest("SHA-256",encoder.encode("zommaedge:v1:"+value)).then(function(hash){return Array.from(new Uint8Array(hash)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")})}
+async function decryptData(pin){
+ if(!ENVELOPE||ENVELOPE.version!==1||ENVELOPE.kind!=="data"||ENVELOPE.file!=="data.js"||ENVELOPE.kdf!=="PBKDF2-SHA256"||ENVELOPE.cipher!=="AES-256-GCM"||ENVELOPE.iterations!==ITERATIONS)throw new Error("Encrypted data format is unsupported.");
+ var raw=await crypto.subtle.importKey("raw",encoder.encode(pin),"PBKDF2",false,["deriveKey"]);
+ sessionKey=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(ENVELOPE.salt_b64),iterations:ENVELOPE.iterations,hash:"SHA-256"},raw,{name:"AES-GCM",length:256},false,["decrypt"]);
+ var plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(ENVELOPE.iv_b64),additionalData:encoder.encode("gex:v1:data.js"),tagLength:128},sessionKey,b64(ENVELOPE.ciphertext_b64));
+ var data=JSON.parse(new TextDecoder().decode(plain));
+ if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("Decrypted data is not a levels object.");
+ return data;
+}
+window.decryptGexChart=async function(env,expectedFile,expectedSymbol){
+ if(!sessionKey)throw new Error("This tab is locked.");
+ if(!env||env.version!==1||env.kind!=="chart"||env.file!==expectedFile||env.symbol!==expectedSymbol||env.cipher!=="AES-256-GCM")throw new Error("Chart envelope does not match the requested symbol.");
+ var plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(env.iv_b64),additionalData:encoder.encode("gex:v1:"+expectedFile),tagLength:128},sessionKey,b64(env.ciphertext_b64));
+ var chart=JSON.parse(new TextDecoder().decode(plain));
+ if(!chart||chart.symbol!==expectedSymbol||typeof chart.data_uri!=="string"||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(chart.data_uri))throw new Error("Decrypted chart is invalid.");
+ return chart.data_uri;
+};
+async function tryOpen(value,remember){
+ if(ENVELOPE){
+  try{var data=await decryptData(value);if(remember)sessionStorage.setItem("gex_pin_v1",value);open(data);return true}
+  catch(e){sessionKey=null;sessionStorage.removeItem("gex_pin_v1");show("Wrong PIN or encrypted data could not be verified. Try again.");pinInput.value="";return false}
+ }
+ if(window.DATA&&typeof window.DATA==="object"){
+  try{var digest=await legacyDigest(value);if(digest===LEGACY_HASH){sessionStorage.setItem("zg",LEGACY_HASH);open(window.DATA);return true}}
+  catch(e){}
+  show("Wrong PIN. Encryption is not active yet; this publish's data.js is plaintext.");pinInput.value="";return false;
+ }
+ show("Data could not be loaded. Try again later.");return false;
+}
+form.addEventListener("submit",function(e){e.preventDefault();show("Checking…");tryOpen(pinInput.value,true)});
+document.getElementById("lock").addEventListener("click",function(){sessionStorage.removeItem("gex_pin_v1");sessionStorage.removeItem("zg");location.reload()});
+if(ENVELOPE){
+ var saved=sessionStorage.getItem("gex_pin_v1");
+ if(saved){show("Unlocking…");tryOpen(saved,false)}else{show("Encrypted data. Enter your PIN to unlock.")}
+}else if(window.DATA&&typeof window.DATA==="object"){
+ show("Encryption is not active yet. This publish's data.js is plaintext; the PIN only hides this page.");
+ if(sessionStorage.getItem("zg")===LEGACY_HASH)open(window.DATA);
+}else{show("Data could not be loaded. Try again later.")}
 })();
 </script>
 </body></html>
