@@ -42,6 +42,27 @@ PROXY FLIP ("Proxy 0-X")
     naam alag rakha gaya hai.
 
 --------------------------------------------------------------------------------------
+DO JAGAH, EK HI MATHS - ek chhota farq
+--------------------------------------------------------------------------------------
+GF ka core (upar wala) dono jagah same hai, lekin publish karne se pehle dashboard wala
+path ek filter lagata hai:
+
+  NIFTY brief / alert  (nifty_alert_v3 -> bot.py -> process())
+      GF = spot ke sabse kareeb wala crossing. Koi band filter nahi. compute_levels jo
+      deta hai wahi chhapta hai (8:15 / 8:50 brief, alert kit, 4 AM / 4 PM set refresh).
+
+  Dashboard set  (multi_gex.py -> run())
+      Same compute_levels, phir saari crossings me se sirf wo rakhta hai jo KDE density
+      band [KDE PW, KDE CW] ke andar hain (KDE modes gex_chart.py deta hai). Band ke
+      andar koi crossing na ho to GF null - wall pe clamp nahi karta. Jis symbol pe window
+      spot ka +/-% hai aur crossing nahi mila, wahan window poore chain tak chaudi ho
+      jaati hai (levels JSON me `widened_to_full_chain`).
+
+Matlab: jab spot ke sabse kareeb wala crossing KDE band ke andar hota hai, dono jagah ek
+hi number aata hai. Alag tab hote hain jab nearest crossing band ke bahar ho - tab brief
+number deta hai aur dashboard null. Isliye ek hi chain pe do jagah GF alag dikh sakta hai.
+
+--------------------------------------------------------------------------------------
 WINDOW (kaunsi strikes andar aati hain)
 --------------------------------------------------------------------------------------
 Levels poore chain pe nahi bante - ek window pe bante hain, aur window badalne se GF
